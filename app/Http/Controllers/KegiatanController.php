@@ -122,19 +122,25 @@ class KegiatanController extends Controller
 }
 public function statistik()
 {
-    // Ambil data jumlah kegiatan per bulan (SQLite)
+    // Ambil data per bulan untuk user yang sedang login
     $data = DB::table('kegiatans')
-        ->selectRaw("strftime('%m', tanggal) as bulan, COUNT(*) as total")
+        ->selectRaw('strftime("%m", tanggal) as bulan, COUNT(*) as total')
+        ->where('user_id', Auth::id())
         ->groupBy('bulan')
         ->orderBy('bulan')
         ->get();
 
-    // Konversi bulan ke nama bulan
-    $bulan = $data->pluck('bulan')->map(function ($b) {
-        return date('F', mktime(0, 0, 0, intval($b), 1));
+    // Pastikan semua bulan tetap muncul meskipun kosong
+    $allMonths = range(1, 12);
+    $bulan = collect($allMonths)->map(function ($m) use ($data) {
+        $item = $data->firstWhere('bulan', str_pad($m, 2, '0', STR_PAD_LEFT));
+        return date('F', mktime(0, 0, 0, $m, 1));
     });
 
-    $total = $data->pluck('total');
+    $total = collect($allMonths)->map(function ($m) use ($data) {
+        $item = $data->firstWhere('bulan', str_pad($m, 2, '0', STR_PAD_LEFT));
+        return $item ? $item->total : 0;
+    });
 
     return view('kegiatan.statistik', compact('bulan', 'total'));
 }
